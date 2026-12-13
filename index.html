@@ -60,6 +60,7 @@ button{cursor:pointer}
         <input id="file" type="file" accept="image/*" hidden>
         <small>Or share a photo to Carousel splitter straight from Google Photos.</small>
         <button class="btn inst" id="install" hidden>Install app</button>
+        <small id="instMsg" role="status"></small>
       </div>
     </div>
     <div class="stagebox" id="stageBox">
@@ -381,7 +382,18 @@ $('#share').onclick=async()=>{
 // install button
 let deferred=null;
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferred=e;$('#install').hidden=false});
-$('#install').onclick=async()=>{if(!deferred)return;deferred.prompt();await deferred.userChoice.catch(()=>{});deferred=null;$('#install').hidden=true};
+const instMsg=t=>{$('#instMsg').textContent=t};
+const menuHint='Chrome didn\'t open its install window. Use Chrome\'s ⋮ menu → Install app (or Install and create shortcut) instead.';
+$('#install').onclick=async()=>{
+  if(!deferred){instMsg(menuHint);return}
+  const ev=deferred;deferred=null;instMsg('Opening Chrome\'s install window…');
+  let shown=false;const t=setTimeout(()=>{if(!shown)instMsg(menuHint)},2500);
+  try{const p=ev.prompt();shown=true;await p;const c=await ev.userChoice;clearTimeout(t);
+    if(c&&c.outcome==='accepted'){instMsg('Installing — look for Carousel splitter in your app drawer.');$('#install').hidden=true}
+    else instMsg('Install cancelled. Tap Install app to try again.')}
+  catch(e){clearTimeout(t);instMsg(menuHint)}
+};
+if(matchMedia('(display-mode: standalone)').matches)$('#install').hidden=true;
 addEventListener('appinstalled',()=>{$('#install').hidden=true});
 
 // offline support and photos shared from other apps
