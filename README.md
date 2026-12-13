@@ -8,3 +8,10 @@ Cut one photo into slides that line up seamlessly in an Instagram carousel.
 - Everything runs in the browser; photos never leave the device
 
 Live at https://ksquared43.github.io/carousel-splitter/
+
+## Android app
+
+If your phone won't install the web app, download and install
+[carousel-splitter.apk](https://ksquared43.github.io/carousel-splitter/carousel-splitter.apk).
+It saves slides to Pictures › Carousel splitter, shares them to Instagram in one go,
+and shows up in the Share menu in Google Photos.

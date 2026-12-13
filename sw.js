@@ -1,5 +1,5 @@
 // Carousel splitter service worker: works offline and receives photos shared from other apps.
-const VERSION = 'cs-v2';
+const VERSION = 'cs-v3';
 const SHARE_CACHE = 'cs-share';
 const ASSETS = ['./', './index.html', './manifest.webmanifest', './jszip.min.js', './icon-192.png', './icon-512.png'];
 

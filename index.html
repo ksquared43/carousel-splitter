@@ -15,6 +15,7 @@
 :root{color-scheme:light dark;--bg:light-dark(#ffffff,#141016);--ink:light-dark(#17121c,#f2eef5);--soft:light-dark(#625a6b,#b3aabb);--panel:light-dark(#f3f0f6,#201a26);--line:light-dark(#ddd6e4,#3a3143);--plum:#2b1740;--plum2:#1d0f2c;--acc:#ff5b3a;--accInk:#fff}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Instrument Sans",system-ui,sans-serif;overflow-x:clip}
 h1,h2{font-weight:700;line-height:1.05;margin:0}
 h2{font-size:clamp(24px,4vw,32px)}
@@ -355,12 +356,20 @@ function setStatus(t){$('#status').textContent=t}
 const safe=s=>s.replace(/[^\p{L}\p{N} ._-]+/gu,'').trim().replace(/\s+/g,'-').slice(0,60)||'carousel';
 const fname=i=>safe(st.name)+'-'+String(i+1).padStart(2,'0')+'.jpg';
 const files=()=>st.blobs.map((b,i)=>new File([b],fname(i),{type:'image/jpeg'}));
+// Inside the Android app, window.Native saves to Pictures and opens Android's share sheet.
+const NATIVE=window.Native||null;
+const b64=b=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(String(r.result).split(',')[1]);r.onerror=rej;r.readAsDataURL(b)});
+async function nativeSave(i){try{return !!NATIVE.saveImage(fname(i),await b64(st.blobs[i]))}catch(e){return false}}
+const WHERE=NATIVE?'Pictures › Carousel splitter':'Downloads';
+if(NATIVE){$('#saveZip').hidden=true;$('#share').hidden=false}
 function dlBlob(b,name){const u=URL.createObjectURL(b),a=document.createElement('a');a.href=u;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),5000)}
 const pause=ms=>new Promise(r=>setTimeout(r,ms));
 async function waitReady(){clearTimeout(slideTimer);if(st.blobs.length!==st.n)await makeSlides()}
-$('#thumbs').addEventListener('click',e=>{const b=e.target.closest('button[data-i]');if(!b)return;const i=+b.dataset.i;if(st.blobs[i]){dlBlob(st.blobs[i],fname(i));setStatus('Saved slide '+(i+1)+' to Downloads.')}});
+$('#thumbs').addEventListener('click',e=>{const b=e.target.closest('button[data-i]');if(!b)return;const i=+b.dataset.i;if(!st.blobs[i])return;if(NATIVE){nativeSave(i).then(ok=>setStatus(ok?'Saved slide '+(i+1)+' to '+WHERE+'.':'Could not save slide '+(i+1)+'.'));return}dlBlob(st.blobs[i],fname(i));setStatus('Saved slide '+(i+1)+' to Downloads.')});
 $('#saveAll').onclick=async()=>{
   if(busy)return;busy=true;await waitReady();
+  if(NATIVE){let n=0;for(let i=0;i<st.blobs.length;i++){setStatus('Saving slide '+(i+1)+' of '+st.blobs.length+'…');if(await nativeSave(i))n++}
+    setStatus(n===st.blobs.length?'Saved all '+n+' slides to '+WHERE+'.':'Saved '+n+' of '+st.blobs.length+' slides.');busy=false;return}
   for(let i=0;i<st.blobs.length;i++){setStatus('Saving slide '+(i+1)+' of '+st.blobs.length+'…');dlBlob(st.blobs[i],fname(i));await pause(400)}
   setStatus('Saved '+st.blobs.length+' slides to Downloads. If Chrome asks about downloading multiple files, tap Allow.');busy=false;
 };
@@ -375,6 +384,7 @@ const canShareFiles=()=>{try{return !!(navigator.canShare&&navigator.canShare({f
 if(canShareFiles())$('#share').hidden=false;
 $('#share').onclick=async()=>{
   if(busy)return;if(st.blobs.length!==st.n){setStatus('Slides are still updating — tap again in a second.');queueSlides(0);return}
+  if(NATIVE){busy=true;setStatus('Preparing slides…');try{NATIVE.shareClear();for(let i=0;i<st.blobs.length;i++)NATIVE.shareAdd(fname(i),await b64(st.blobs[i]));NATIVE.shareOpen();setStatus('')}catch(e){setStatus("Couldn't share the slides. Use Save all slides instead.")}busy=false;return}
   try{await navigator.share({files:files()});setStatus('')}
   catch(e){if(e.name!=='AbortError')setStatus("Couldn't share the slides here. Use Save all slides instead.")}
 };
@@ -397,7 +407,8 @@ if(matchMedia('(display-mode: standalone)').matches)$('#install').hidden=true;
 addEventListener('appinstalled',()=>{$('#install').hidden=true});
 
 // offline support and photos shared from other apps
-if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+if(!NATIVE&&'serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+window.receiveShared=async(url,name)=>{try{const b=await (await fetch(url)).blob();await load(new File([b],name||'carousel.jpg',{type:b.type||'image/jpeg'}))}catch(e){setStatus("Couldn't open the shared photo. Try Choose photo instead.")}};
 async function takeShared(){
   if(!/[?&]shared=1/.test(location.search)||!('caches' in window))return false;
   history.replaceState(null,'',location.pathname);
