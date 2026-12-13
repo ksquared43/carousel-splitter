@@ -387,8 +387,8 @@ const menuHint='Chrome didn\'t open its install window. Use Chrome\'s ⋮ menu �
 $('#install').onclick=async()=>{
   if(!deferred){instMsg(menuHint);return}
   const ev=deferred;deferred=null;instMsg('Opening Chrome\'s install window…');
-  let shown=false;const t=setTimeout(()=>{if(!shown)instMsg(menuHint)},2500);
-  try{const p=ev.prompt();shown=true;await p;const c=await ev.userChoice;clearTimeout(t);
+  const t=setTimeout(()=>instMsg('Nothing showing? Use Chrome\'s ⋮ menu → Install app (or Install and create shortcut) instead.'),3000);
+  try{await ev.prompt();const c=await ev.userChoice;clearTimeout(t);
     if(c&&c.outcome==='accepted'){instMsg('Installing — look for Carousel splitter in your app drawer.');$('#install').hidden=true}
     else instMsg('Install cancelled. Tap Install app to try again.')}
   catch(e){clearTimeout(t);instMsg(menuHint)}
