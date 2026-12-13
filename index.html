@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Carousel splitter</title>
+<meta name="theme-color" content="#2b1740">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#141016);--ink:light-dark(#17121c,#f2eef5);--soft:light-dark(#625a6b,#b3aabb);--panel:light-dark(#f3f0f6,#201a26);--line:light-dark(#ddd6e4,#3a3143);--plum:#2b1740;--plum2:#1d0f2c;--acc:#ff5b3a;--accInk:#fff}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Instrument Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-weight:700;line-height:1.05;margin:0}
+h2{font-size:clamp(24px,4vw,32px)}
+button,input,label.btn{font:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 clamp(16px,3vw,32px)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 18px;border-radius:999px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);font-weight:600;cursor:pointer}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:var(--accInk)}
+.btn:disabled{opacity:.45;cursor:default}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{background:var(--plum);color:#fff;padding:22px 0 28px}
+.top h1{font-size:clamp(32px,6vw,52px);letter-spacing:-.02em}
+.top p{margin:8px 0 0;color:#d9cfe3;max-width:62ch}
+.head{display:flex;flex-wrap:wrap;gap:16px 24px;align-items:end;justify-content:space-between}
+.pick{display:flex;flex-direction:column;align-items:flex-start;gap:6px}
+.inst{background:transparent;color:#fff;border-color:#8d76a6}
+.pick small{color:#cbbfd8;font-size:13px;max-width:34ch}
+.stagebox{margin-top:22px;background:var(--plum2);border-radius:14px;padding:14px;position:relative}
+#stageWrap{display:flex}
+#stage{display:block;margin:0 auto;touch-action:none;cursor:grab;border-radius:4px;flex:none}
+#stage:active{cursor:grabbing}
+.meta{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:12px;font-size:14px;color:#d9cfe3}
+.meta b{color:#fff;font-weight:600}
+.meta .warn{color:#ffb19f}
+.drop{position:absolute;inset:0;border:3px dashed var(--acc);border-radius:14px;background:rgba(29,15,44,.8);display:none;align-items:center;justify-content:center;font-weight:700;font-size:22px}
+.stagebox.over .drop{display:flex}
+</style>
+<header class="top">
+  <div class="wrap">
+    <div class="head">
+      <div>
+        <h1>Carousel splitter</h1>
+        <p>Cut one photo into slides that line up perfectly as people swipe. Drag the photo to frame it, pinch or scroll to zoom.</p>
+      </div>
+      <div class="pick">
+        <label class="btn pri" for="file">Choose photo</label>
+        <input id="file" type="file" accept="image/*" hidden>
+        <small>Or share a photo to Carousel splitter straight from Google Photos.</small>
+        <button class="btn inst" id="install" hidden>Install app</button>
+      </div>
+    </div>
+    <div class="stagebox" id="stageBox">
+      <div id="stageWrap"><canvas id="stage" aria-label="Photo split into slides; drag to reposition"></canvas></div>
+      <div class="drop">Drop photo to split it</div>
+      <div class="meta" id="meta"></div>
+    </div>
+  </div>
+</header>
+
+<style>
+.ctrls{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:14px;padding:22px 0 8px}
+.card{background:var(--panel);border-radius:12px;padding:14px 16px}
+.card h3{margin:0 0 10px;font-size:15px;font-weight:600}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{min-height:44px;padding:4px 14px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);font-weight:600;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.15}
+.chip small{font-weight:400;font-size:13px;color:var(--soft)}
+.chip[aria-pressed=true]{border-color:var(--acc);box-shadow:inset 0 0 0 1.5px var(--acc)}
+.step{display:flex;align-items:center;gap:10px}
+.step button{width:44px;height:44px;border-radius:50%;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);font-size:22px;line-height:1}
+.step output{font-size:30px;font-weight:700;min-width:2ch;text-align:center}
+.step .btn{margin-left:auto;min-height:40px;padding:0 14px;font-size:15px}
+.rng{display:grid;grid-template-columns:5.5em minmax(0,1fr) 3.2em;align-items:center;gap:10px;font-size:14px;color:var(--soft)}
+.rng+.rng{margin-top:6px}
+.rng span:last-child{text-align:right;color:var(--ink);font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;height:44px;accent-color:var(--acc)}
+.sub{margin-top:12px}
+.hint{font-size:13px;color:var(--soft);margin:8px 0 0}
+</style>
+<main class="wrap">
+  <section class="ctrls" aria-label="Settings">
+    <div class="card">
+      <h3>Slide shape</h3>
+      <div class="chips" id="ratios"></div>
+      <p class="hint" id="ratioHint"></p>
+    </div>
+    <div class="card">
+      <h3>Number of slides</h3>
+      <div class="step">
+        <button id="minus" aria-label="Fewer slides">−</button>
+        <output id="count">3</output>
+        <button id="plus" aria-label="More slides">+</button>
+        <button class="btn" id="auto">Auto-fit</button>
+      </div>
+      <p class="hint">Instagram allows up to 20 slides per post.</p>
+    </div>
+    <div class="card">
+      <h3>Framing</h3>
+      <div class="chips">
+        <button class="chip" data-mode="fill">Fill slides</button>
+        <button class="chip" data-mode="fit">Show whole photo</button>
+      </div>
+      <div class="chips sub" id="bgs" hidden>
+        <button class="chip" data-bg="blur">Blurred edges</button>
+        <button class="chip" data-bg="white">White</button>
+        <button class="chip" data-bg="black">Black</button>
+      </div>
+    </div>
+    <div class="card">
+      <h3>Position and zoom</h3>
+      <label class="rng"><span>Zoom</span><input type="range" id="zoom" min="100" max="400" value="100"><span id="zoomV">100%</span></label>
+      <label class="rng"><span>Left–right</span><input type="range" id="fx" min="0" max="1000" value="500"><span id="fxV">50</span></label>
+      <label class="rng"><span>Up–down</span><input type="range" id="fy" min="0" max="1000" value="500"><span id="fyV">50</span></label>
+    </div>
+  </section>
+
+<style>
+.out{display:grid;gap:28px;padding:26px 0 48px}
+@media(min-width:900px){.out{grid-template-columns:minmax(0,380px) minmax(0,1fr);gap:48px}}
+.phone{width:min(360px,100%);margin-top:16px;background:var(--panel);border-radius:22px;padding:12px}
+.rail{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scroll-behavior:smooth;border-radius:6px;background:#000;scrollbar-width:none}
+.rail::-webkit-scrollbar{display:none}
+.rail img{flex:0 0 100%;width:100%;scroll-snap-align:start;display:block;user-select:none}
+.nav{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:10px}
+.nav button{width:44px;height:44px;border-radius:50%;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);font-size:20px}
+.dots{display:flex;gap:5px;flex-wrap:wrap;justify-content:center}
+.dots i{width:7px;height:7px;border-radius:50%;background:var(--line)}
+.dots i.on{background:var(--acc)}
+.pos{font-size:13px;color:var(--soft);text-align:center;margin-top:4px}
+.acts{display:flex;flex-wrap:wrap;gap:10px;margin:16px 0 6px}
+#status{min-height:1.5em;font-size:14px;color:var(--soft);margin:6px 0 0}
+.thumbs{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:12px;margin-top:14px}
+.thumbs figure{margin:0;background:var(--panel);border-radius:10px;padding:6px}
+.thumbs img{width:100%;display:block;border-radius:4px}
+.thumbs button{width:100%;margin-top:6px;min-height:40px;border-radius:8px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);font-weight:600;font-size:14px}
+.tips{margin:22px 0 0;padding:0 0 0 1.1em;color:var(--soft);font-size:15px}
+.tips li{margin:4px 0}
+.tips b{color:var(--ink)}
+</style>
+  <div class="out">
+    <section aria-labelledby="pvH">
+      <h2 id="pvH">Swipe preview</h2>
+      <div class="phone">
+        <div class="rail" id="rail" tabindex="0" aria-label="Carousel preview, use arrow keys to move"></div>
+        <div class="nav">
+          <button id="prev" aria-label="Previous slide">‹</button>
+          <div><div class="dots" id="dots"></div><div class="pos" id="pos"></div></div>
+          <button id="next" aria-label="Next slide">›</button>
+        </div>
+      </div>
+    </section>
+    <section aria-labelledby="svH">
+      <h2 id="svH">Save the slides</h2>
+      <div class="acts">
+        <button class="btn pri" id="share" hidden>Share slides…</button>
+        <button class="btn" id="saveAll">Save all slides</button>
+        <button class="btn" id="saveZip">Download as ZIP</button>
+      </div>
+      <p id="status" role="status"></p>
+      <div class="thumbs" id="thumbs"></div>
+      <ol class="tips">
+        <li><b>Fastest route:</b> Share slides… → Instagram → Feed. If Instagram only takes one photo that way, use Save all slides, then pick them in Instagram in number order.</li>
+        <li><b>Post in order.</b> Select slide 1 first, then the rest in number order.</li>
+        <li><b>Check the first slide's shape.</b> Instagram applies the first slide's crop to every slide, so make sure it isn't trimmed to a square before adding the others.</li>
+        <li><b>3:4 is app-only.</b> If you schedule posts through another tool, use 4:5, the tallest those accept.</li>
+      </ol>
+    </section>
+  </div>
+</main>
+
+<script src="jszip.min.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s);
+const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
+const RATIOS=[
+  {id:'3:4',w:1080,h:1440,sub:'1080×1440',hint:'Tallest option; matches the profile grid. Posting in the app only.'},
+  {id:'4:5',w:1080,h:1350,sub:'1080×1350',hint:'Classic portrait size; works everywhere, including schedulers.'},
+  {id:'1:1',w:1080,h:1080,sub:'1080×1080',hint:'Square slides.'},
+  {id:'1.91:1',w:1080,h:566,sub:'1080×566',hint:'Short landscape slides; smallest on screen.'}
+];
+const st={src:null,srcUrl:null,name:'carousel',sample:true,r:RATIOS[1],n:3,zoom:1,fx:.5,fy:.5,mode:'fill',bg:'blur',blobs:[],urls:[]};
+try{const p=JSON.parse(localStorage.getItem('csplit')||'{}');const r=RATIOS.find(x=>x.id===p.r);if(r)st.r=r;if(p.mode==='fit'||p.mode==='fill')st.mode=p.mode;if(['blur','white','black'].includes(p.bg))st.bg=p.bg}catch(e){}
+const remember=()=>{try{localStorage.setItem('csplit',JSON.stringify({r:st.r.id,mode:st.mode,bg:st.bg}))}catch(e){}};
+
+const stage=$('#stage'),wrapEl=$('#stageWrap'),rail=$('#rail');
+let stageS=1,bgCache=null,gen=0,slideTimer=0,raf=0,busy=false;
+
+function sampleImage(){
+  const c=document.createElement('canvas');c.width=3600;c.height=1500;const x=c.getContext('2d');
+  const g=x.createLinearGradient(0,0,0,1500);g.addColorStop(0,'#2b1740');g.addColorStop(.45,'#9c3a5c');g.addColorStop(.7,'#ff7a4d');g.addColorStop(1,'#ffd08a');
+  x.fillStyle=g;x.fillRect(0,0,3600,1500);
+  const sun=x.createRadialGradient(2300,980,0,2300,980,420);sun.addColorStop(0,'rgba(255,240,200,1)');sun.addColorStop(.25,'rgba(255,210,150,.9)');sun.addColorStop(1,'rgba(255,160,100,0)');
+  x.fillStyle=sun;x.fillRect(0,0,3600,1500);
+  const layers=[['#6b2d55',880,.0016,140],['#4a1f45',980,.0023,120],['#2f1436',1100,.0031,100],['#1a0b22',1240,.0042,80]];
+  layers.forEach(([col,base,f,amp],k)=>{x.beginPath();x.moveTo(0,1500);for(let i=0;i<=3600;i+=12){const y=base-amp*(Math.sin(i*f+k*1.7)+.6*Math.sin(i*f*2.3+k)+.3*Math.sin(i*f*5.1+k*3));x.lineTo(i,y)}x.lineTo(3600,1500);x.closePath();x.fillStyle=col;x.fill()});
+  return c;
+}
+
+function geo(){
+  const W=st.n*st.r.w,H=st.r.h,iw=st.src.width,ih=st.src.height;
+  const base=st.mode==='fill'?Math.max(W/iw,H/ih):Math.min(W/iw,H/ih);
+  const k=base*st.zoom,dw=iw*k,dh=ih*k;
+  return{W,H,k,dw,dh,x:-st.fx*(dw-W),y:-st.fy*(dh-H)};
+}
+function bgCanvas(g){
+  const key=[g.W,g.H].join('x');
+  if(bgCache&&bgCache.key===key&&bgCache.src===st.src)return bgCache;
+  const s=Math.min(1,360/Math.max(g.W,g.H)),cw=Math.max(8,Math.round(g.W*s)),ch=Math.max(8,Math.round(g.H*s)),P=30;
+  const c=document.createElement('canvas');c.width=cw+2*P;c.height=ch+2*P;const x=c.getContext('2d');
+  const iw=st.src.width,ih=st.src.height,cs=Math.max(c.width/iw,c.height/ih);
+  x.filter='blur('+Math.round(Math.max(cw,ch)/40+6)+'px) brightness(.8) saturate(1.1)';
+  x.drawImage(st.src,(c.width-iw*cs)/2,(c.height-ih*cs)/2,iw*cs,ih*cs);
+  bgCache={key,src:st.src,c,cw,ch,P};return bgCache;
+}
+// draw the part of the strip starting at strip-x "ox" into a cw×ch region at scale s
+function paint(ctx,g,s,ox,cw,ch){
+  ctx.save();ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
+  ctx.clearRect(0,0,cw,ch);
+  if(st.mode==='fit'||st.zoom<1){
+    if(st.bg==='blur'){const b=bgCanvas(g),f=b.cw/g.W;ctx.drawImage(b.c,b.P+ox*f,b.P,(cw/s)*f,b.ch,0,0,cw,ch)}
+    else{ctx.fillStyle=st.bg==='white'?'#fff':'#000';ctx.fillRect(0,0,cw,ch)}
+  }
+  ctx.drawImage(st.src,(g.x-ox)*s,g.y*s,g.dw*s,g.dh*s);
+  ctx.restore();
+}
+
+function drawStage(){
+  if(!st.src)return;
+  const g=geo(),cw=wrapEl.clientWidth||600,maxH=Math.max(220,innerHeight*.55);
+  let s=cw/g.W;if(g.H*s>maxH)s=maxH/g.H;
+  stageS=s;const dpr=devicePixelRatio||1,w=Math.round(g.W*s),h=Math.round(g.H*s);
+  stage.style.width=w+'px';stage.style.height=h+'px';
+  if(stage.width!==Math.round(w*dpr)||stage.height!==Math.round(h*dpr)){stage.width=Math.round(w*dpr);stage.height=Math.round(h*dpr)}
+  const x=stage.getContext('2d');x.setTransform(1,0,0,1,0,0);
+  paint(x,g,s*dpr,0,stage.width,stage.height);
+  x.setTransform(dpr,0,0,dpr,0,0);
+  const sw=st.r.w*s;
+  for(let i=1;i<st.n;i++){const X=Math.round(i*sw)+.5;
+    x.lineWidth=3;x.strokeStyle='rgba(0,0,0,.45)';x.setLineDash([]);x.beginPath();x.moveTo(X,0);x.lineTo(X,h);x.stroke();
+    x.lineWidth=1.5;x.strokeStyle='#fff';x.setLineDash([6,5]);x.beginPath();x.moveTo(X,0);x.lineTo(X,h);x.stroke()}
+  x.setLineDash([]);
+  const rad=Math.min(13,sw/6);
+  if(rad>=7)for(let i=0;i<st.n;i++){const cx=i*sw+rad+7,cy=rad+7;x.fillStyle='rgba(23,18,28,.75)';x.beginPath();x.arc(cx,cy,rad,0,7);x.fill();x.fillStyle='#fff';x.font='600 '+Math.round(rad*1.05)+'px "Instrument Sans",sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText(i+1,cx,cy+1)}
+  renderMeta(g);
+}
+function queueStage(){if(!raf)raf=requestAnimationFrame(()=>{raf=0;drawStage()})}
+
+function renderMeta(g){
+  const m=$('#meta');m.textContent='';
+  const add=(t,b,cls)=>{const s=document.createElement('span');if(cls)s.className=cls;if(b){const e=document.createElement('b');e.textContent=b;s.append(e,' ')}s.append(t);m.append(s)};
+  add('slides at '+st.r.w+' × '+st.r.h+' px',String(st.n));
+  add(st.sample?'Sample image — choose your own photo above':('Your photo · '+st.src.width+' × '+st.src.height+' px'));
+  if(!st.sample){if(g.k>1.05)add('Upscaled '+g.k.toFixed(1)+'× — use fewer slides or zoom out for a sharper result',null,'warn');else add('Full resolution')}
+}
+
+async function makeSlides(){
+  if(!st.src)return;const tok=++gen,g=geo(),c=document.createElement('canvas');c.width=st.r.w;c.height=st.r.h;const x=c.getContext('2d'),blobs=[];
+  for(let i=0;i<st.n;i++){
+    paint(x,g,1,i*st.r.w,c.width,c.height);
+    const b=await new Promise(r=>c.toBlob(r,'image/jpeg',.92));
+    if(tok!==gen)return;blobs.push(b);
+  }
+  st.urls.forEach(u=>URL.revokeObjectURL(u));st.blobs=blobs;st.urls=blobs.map(b=>URL.createObjectURL(b));
+  renderOut();
+}
+function queueSlides(d=250){clearTimeout(slideTimer);slideTimer=setTimeout(makeSlides,d)}
+
+function renderOut(){
+  const keep=curIdx();
+  rail.innerHTML=st.urls.map((u,i)=>'<img src="'+u+'" alt="Slide '+(i+1)+' of '+st.n+'" draggable="false">').join('');
+  $('#thumbs').innerHTML=st.urls.map((u,i)=>'<figure><img src="'+u+'" alt="Slide '+(i+1)+'"><button data-i="'+i+'">Save '+(i+1)+'</button></figure>').join('');
+  $('#dots').innerHTML=st.urls.map(()=>'<i></i>').join('');
+  rail.scrollTo({left:Math.min(keep,st.n-1)*rail.clientWidth,behavior:'instant'});
+  syncDots();
+}
+function curIdx(){return rail.clientWidth?Math.round(rail.scrollLeft/rail.clientWidth):0}
+function syncDots(){const i=curIdx();[...$('#dots').children].forEach((d,k)=>d.classList.toggle('on',k===i));$('#pos').textContent=st.n?(i+1)+' / '+st.n:''}
+function go(d){const i=clamp(curIdx()+d,0,st.n-1);rail.children[i]&&rail.children[i].scrollIntoView({behavior:'smooth',block:'nearest',inline:'start'})}
+
+function syncControls(){
+  $('#ratios').querySelectorAll('.chip').forEach(b=>b.setAttribute('aria-pressed',b.dataset.r===st.r.id));
+  $('#ratioHint').textContent=st.r.hint;
+  $('#count').textContent=st.n;$('#minus').disabled=st.n<=2;$('#plus').disabled=st.n>=20;
+  document.querySelectorAll('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.mode===st.mode));
+  document.querySelectorAll('[data-bg]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.bg===st.bg));
+  $('#bgs').hidden=st.mode!=='fit';
+  $('#zoom').value=Math.round(st.zoom*100);$('#zoomV').textContent=Math.round(st.zoom*100)+'%';
+  $('#fx').value=Math.round(st.fx*1000);$('#fxV').textContent=Math.round(st.fx*100);
+  $('#fy').value=Math.round(st.fy*1000);$('#fyV').textContent=Math.round(st.fy*100);
+}
+function changed(d){syncControls();queueStage();queueSlides(d)}
+function autoN(){const a=st.src.width/st.src.height,sa=st.r.w/st.r.h;return clamp(Math.round(a/sa),2,20)}
+
+$('#ratios').innerHTML=RATIOS.map(r=>'<button class="chip" data-r="'+r.id+'">'+r.id+'<small>'+r.sub+'</small></button>').join('');
+$('#ratios').addEventListener('click',e=>{const b=e.target.closest('[data-r]');if(!b)return;st.r=RATIOS.find(r=>r.id===b.dataset.r);remember();changed()});
+$('#minus').onclick=()=>{st.n=clamp(st.n-1,2,20);changed()};
+$('#plus').onclick=()=>{st.n=clamp(st.n+1,2,20);changed()};
+$('#auto').onclick=()=>{st.n=autoN();st.zoom=1;st.fx=st.fy=.5;changed()};
+document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{st.mode=b.dataset.mode;st.zoom=1;remember();changed()});
+document.querySelectorAll('[data-bg]').forEach(b=>b.onclick=()=>{st.bg=b.dataset.bg;remember();changed()});
+$('#zoom').oninput=e=>{st.zoom=e.target.value/100;changed(400)};
+$('#fx').oninput=e=>{st.fx=e.target.value/1000;changed(400)};
+$('#fy').oninput=e=>{st.fy=e.target.value/1000;changed(400)};
+
+// drag, pinch, wheel on the stage
+const ptrs=new Map();let pinch=null;
+const dist=()=>{const [a,b]=[...ptrs.values()];return Math.hypot(a.x-b.x,a.y-b.y)||1};
+stage.addEventListener('pointerdown',e=>{stage.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});if(ptrs.size===2)pinch={d:dist(),z:st.zoom}});
+stage.addEventListener('pointermove',e=>{
+  const p=ptrs.get(e.pointerId);if(!p)return;const dx=e.clientX-p.x,dy=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY;
+  if(ptrs.size>=2&&pinch){st.zoom=clamp(pinch.z*dist()/pinch.d,1,4)}
+  else{const g=geo(),sx=g.dw-g.W,sy=g.dh-g.H;if(Math.abs(sx)>1)st.fx=clamp(st.fx-dx/stageS/sx,0,1);if(Math.abs(sy)>1)st.fy=clamp(st.fy-dy/stageS/sy,0,1)}
+  syncControls();queueStage();clearTimeout(slideTimer);
+});
+const up=e=>{ptrs.delete(e.pointerId);if(ptrs.size<2)pinch=null;if(!ptrs.size)queueSlides()};
+stage.addEventListener('pointerup',up);stage.addEventListener('pointercancel',up);
+stage.addEventListener('wheel',e=>{e.preventDefault();st.zoom=clamp(st.zoom*Math.exp(-e.deltaY/600),1,4);changed(400)},{passive:false});
+
+// loading photos
+async function load(file){
+  if(!file)return;setStatus('Opening '+file.name+'…');
+  const url=URL.createObjectURL(file),img=new Image();img.src=url;
+  try{await img.decode()}catch(e){URL.revokeObjectURL(url);setStatus("That file couldn't be opened here. JPEG, PNG and WebP work best; an HEIC photo needs converting to JPEG first.");return}
+  if(st.srcUrl)URL.revokeObjectURL(st.srcUrl);
+  st.src=img;st.srcUrl=url;st.sample=false;st.name=file.name.replace(/\.[^.]+$/,'');if(!st.name||/^[0-9a-f]{8}-[0-9a-f-]{20,}$/i.test(st.name))st.name='carousel';bgCache=null;
+  st.n=autoN();st.zoom=1;st.fx=st.fy=.5;setStatus('');changed(0);
+}
+$('#file').addEventListener('change',e=>{load(e.target.files[0]);e.target.value=''});
+const box=$('#stageBox');
+['dragenter','dragover'].forEach(t=>box.addEventListener(t,e=>{e.preventDefault();box.classList.add('over')}));
+['dragleave','drop'].forEach(t=>box.addEventListener(t,e=>{e.preventDefault();box.classList.remove('over')}));
+box.addEventListener('drop',e=>{const f=[...(e.dataTransfer.files||[])].find(f=>f.type.startsWith('image/'))||e.dataTransfer.files[0];load(f)});
+
+// preview carousel
+rail.addEventListener('scroll',()=>requestAnimationFrame(syncDots),{passive:true});
+$('#prev').onclick=()=>go(-1);$('#next').onclick=()=>go(1);
+rail.addEventListener('keydown',e=>{if(e.key==='ArrowLeft'){e.preventDefault();go(-1)}if(e.key==='ArrowRight'){e.preventDefault();go(1)}});
+
+// saving
+function setStatus(t){$('#status').textContent=t}
+const safe=s=>s.replace(/[^\p{L}\p{N} ._-]+/gu,'').trim().replace(/\s+/g,'-').slice(0,60)||'carousel';
+const fname=i=>safe(st.name)+'-'+String(i+1).padStart(2,'0')+'.jpg';
+const files=()=>st.blobs.map((b,i)=>new File([b],fname(i),{type:'image/jpeg'}));
+function dlBlob(b,name){const u=URL.createObjectURL(b),a=document.createElement('a');a.href=u;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),5000)}
+const pause=ms=>new Promise(r=>setTimeout(r,ms));
+async function waitReady(){clearTimeout(slideTimer);if(st.blobs.length!==st.n)await makeSlides()}
+$('#thumbs').addEventListener('click',e=>{const b=e.target.closest('button[data-i]');if(!b)return;const i=+b.dataset.i;if(st.blobs[i]){dlBlob(st.blobs[i],fname(i));setStatus('Saved slide '+(i+1)+' to Downloads.')}});
+$('#saveAll').onclick=async()=>{
+  if(busy)return;busy=true;await waitReady();
+  for(let i=0;i<st.blobs.length;i++){setStatus('Saving slide '+(i+1)+' of '+st.blobs.length+'…');dlBlob(st.blobs[i],fname(i));await pause(400)}
+  setStatus('Saved '+st.blobs.length+' slides to Downloads. If Chrome asks about downloading multiple files, tap Allow.');busy=false;
+};
+$('#saveZip').onclick=async()=>{
+  if(busy)return;if(!window.JSZip){setStatus('The ZIP tool did not load. Use Save all slides instead.');return}
+  busy=true;await waitReady();setStatus('Packing '+st.blobs.length+' slides…');
+  try{const z=new JSZip();st.blobs.forEach((b,i)=>z.file(fname(i),b));dlBlob(await z.generateAsync({type:'blob'}),safe(st.name)+'-carousel.zip');setStatus('ZIP saved to Downloads.')}
+  catch(e){setStatus('Could not build the ZIP.')}
+  busy=false;
+};
+const canShareFiles=()=>{try{return !!(navigator.canShare&&navigator.canShare({files:[new File(['x'],'t.jpg',{type:'image/jpeg'})]}))}catch(e){return false}};
+if(canShareFiles())$('#share').hidden=false;
+$('#share').onclick=async()=>{
+  if(busy)return;if(st.blobs.length!==st.n){setStatus('Slides are still updating — tap again in a second.');queueSlides(0);return}
+  try{await navigator.share({files:files()});setStatus('')}
+  catch(e){if(e.name!=='AbortError')setStatus("Couldn't share the slides here. Use Save all slides instead.")}
+};
+
+// install button
+let deferred=null;
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferred=e;$('#install').hidden=false});
+$('#install').onclick=async()=>{if(!deferred)return;deferred.prompt();await deferred.userChoice.catch(()=>{});deferred=null;$('#install').hidden=true};
+addEventListener('appinstalled',()=>{$('#install').hidden=true});
+
+// offline support and photos shared from other apps
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+async function takeShared(){
+  if(!/[?&]shared=1/.test(location.search)||!('caches' in window))return false;
+  history.replaceState(null,'',location.pathname);
+  try{const c=await caches.open('cs-share'),r=await c.match('shared');if(!r)return false;
+    const b=await r.blob(),n=decodeURIComponent(r.headers.get('x-name')||'')||'carousel.jpg';await c.delete('shared');
+    await load(new File([b],n,{type:b.type||'image/jpeg'}));return true}
+  catch(e){setStatus("Couldn't open the shared photo. Try Choose photo instead.");return false}
+}
+
+new ResizeObserver(queueStage).observe(wrapEl);
+st.src=sampleImage();st.n=3;
+syncControls();drawStage();makeSlides();takeShared();
+}
+</script>
+</body>
+</html>
